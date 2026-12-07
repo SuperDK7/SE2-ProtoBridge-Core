@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <!-- Shared sources must stay compilable by consumers on C# 13 (.NET 9 SDK baseline). -->
+    <LangVersion>13.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CA1707;CA1822</NoWarn>
+
+    <!-- Pure unit test suite: ZERO Keen / VRage* / Game2* references and ZERO NuGet packages -->
+    <SE2ProtoBridgeIncludeSe2Adapters>false</SE2ProtoBridgeIncludeSe2Adapters>
+    <SE2ProtoBridgeValidateSe2Install>false</SE2ProtoBridgeValidateSe2Install>
+  </PropertyGroup>
+
+  <Import Project="..\..\build\SE2ProtoBridgeCore.props" />
+  <Import Project="..\..\build\SE2ProtoBridgeCore.targets" />
+
+</Project>

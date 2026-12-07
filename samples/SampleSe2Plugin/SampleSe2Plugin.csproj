@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <RootNamespace>SampleSe2Plugin</RootNamespace>
+    <AssemblyName>SampleSe2Plugin</AssemblyName>
+    <LangVersion>13.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <Import Project="..\..\build\SE2ProtoBridgeCore.props" />
+  <Import Project="..\..\build\SE2ProtoBridgeCore.targets" />
+
+</Project>

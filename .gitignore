@@ -1,0 +1,37 @@
+# Windows & .NET build artifacts
+bin/
+obj/
+.vs/
+*.pdb
+*.user
+*.suo
+*.log
+artifacts/
+TestResults/
+
+# Secrets & bridge credentials
+.env*
+*.pem
+*.key
+secrets/
+bridge.token
+bridge-session.json
+
+# Local AI agent configs, plans & memory
+*.local
+*.local.json
+*.local.md
+CLAUDE.local.md
+.agents/environment.json
+.agents/memory/
+.gemini/
+.claude/
+.cursor/
+.aider*
+.antigravity/
+.windsurf/
+.codex/
+.copilot/
+MEMORY.md
+scratch/
+docs/plans/

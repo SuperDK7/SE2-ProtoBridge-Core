@@ -1,0 +1,62 @@
+<Project>
+  <!--
+    SE2-ProtoBridge-Core source-only MSBuild targets.
+    Compiles all shared internal types directly into the consuming plugin's own assembly so:
+      1. Zero extra runtime DLLs are shipped alongside your SE2 plugin.
+      2. Zero assembly-version collisions occur when multiple SE2 plugins run side-by-side.
+      3. Zero Keen / VRage* / Game2* binaries are ever copied to output (Private=false).
+  -->
+  <PropertyGroup>
+    <_SE2ProtoBridgePropsImported Condition="'$(SE2ProtoBridgeCoreRoot)' != ''">true</_SE2ProtoBridgePropsImported>
+    <SE2ProtoBridgeCoreRoot Condition="'$(SE2ProtoBridgeCoreRoot)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</SE2ProtoBridgeCoreRoot>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SE2ProtoBridgeIncludeCore)' == 'true'">
+    <Compile Include="$(SE2ProtoBridgeCoreRoot)src\Core\*.cs"
+             Link="ProtoBridgeCore\Core\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(SE2ProtoBridgeIncludeSe2Adapters)' == 'true'">
+    <Compile Include="$(SE2ProtoBridgeCoreRoot)src\Se2\*.cs"
+             Link="ProtoBridgeCore\Se2\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Minimal Keen managed references required by src/Se2 adapters (strictly Private=false) -->
+  <ItemGroup Condition="'$(SE2ProtoBridgeIncludeBaseKeenRefs)' == 'true' And Exists('$(SE2Game2Dir)\VRage.Core.dll')">
+    <Reference Include="VRage.Core">
+      <HintPath>$(SE2Game2Dir)\VRage.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="VRage.Library">
+      <HintPath>$(SE2Game2Dir)\VRage.Library.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="VRage.Core.Game">
+      <HintPath>$(SE2Game2Dir)\VRage.Core.Game.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="VRage.DCS">
+      <HintPath>$(SE2Game2Dir)\VRage.DCS.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Game2.Simulation">
+      <HintPath>$(SE2Game2Dir)\Game2.Simulation.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="ValidateSE2ProtoBridgePropsImported"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(_SE2ProtoBridgePropsImported)' != 'true'">
+    <Error Text="SE2ProtoBridgeCore.props must be imported before SE2ProtoBridgeCore.targets." />
+  </Target>
+
+  <Target Name="ValidateSE2InstallDir"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(SE2ProtoBridgeValidateSe2Install)' == 'true'">
+    <Error Condition="!Exists('$(SE2Game2Dir)\VRage.Core.dll')"
+           Text="Space Engineers 2 managed assemblies were not found at '$(SE2Game2Dir)'. Set the SE2InstallDir MSBuild property (e.g., -p:SE2InstallDir=&quot;D:\SteamLibrary\steamapps\common\SpaceEngineers2&quot;) or environment variable." />
+    <Error Condition="'$(SE2ProtoBridgeIncludeBaseKeenRefs)' == 'true' And (!Exists('$(SE2Game2Dir)\VRage.Library.dll') Or !Exists('$(SE2Game2Dir)\VRage.Core.Game.dll') Or !Exists('$(SE2Game2Dir)\VRage.DCS.dll') Or !Exists('$(SE2Game2Dir)\Game2.Simulation.dll'))"
+           Text="One or more required Space Engineers 2 base assemblies (VRage.Core.dll, VRage.Library.dll, VRage.Core.Game.dll, VRage.DCS.dll, Game2.Simulation.dll) were not found at '$(SE2Game2Dir)'." />
+  </Target>
+</Project>

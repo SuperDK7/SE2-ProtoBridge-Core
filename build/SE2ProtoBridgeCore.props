@@ -1,0 +1,31 @@
+<Project>
+  <!--
+    SE2-ProtoBridge-Core MSBuild properties.
+    Import this file near the top of your SE2 net9.0 IPlugin .csproj (or pure test .csproj)
+    before SE2ProtoBridgeCore.targets.
+  -->
+  <PropertyGroup>
+    <SE2ProtoBridgeCoreRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</SE2ProtoBridgeCoreRoot>
+    <!--
+      Hygiene defaults. NOTE: the .NET SDK already defines TreatWarningsAsErrors=false before this file is imported,
+      so a "set only if empty" default can never take effect. The kit therefore sets it explicitly and offers an
+      opt-out property (SE2ProtoBridgeLenientWarnings=true) instead.
+    -->
+    <Deterministic Condition="'$(Deterministic)' == ''">true</Deterministic>
+    <AnalysisLevel Condition="'$(AnalysisLevel)' == ''">latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors Condition="'$(SE2ProtoBridgeLenientWarnings)' != 'true'">true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers Condition="'$(EnableNETAnalyzers)' == ''">true</EnableNETAnalyzers>
+    <CopyLocalLockFileAssemblies Condition="'$(CopyLocalLockFileAssemblies)' == ''">false</CopyLocalLockFileAssemblies>
+    <ProduceReferenceAssembly Condition="'$(ProduceReferenceAssembly)' == ''">false</ProduceReferenceAssembly>
+
+    <!-- Local Steam Space Engineers 2 install directory (never vendored or committed) -->
+    <SE2InstallDir Condition="'$(SE2InstallDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\SpaceEngineers2</SE2InstallDir>
+    <SE2Game2Dir Condition="'$(SE2Game2Dir)' == ''">$(SE2InstallDir)\Game2</SE2Game2Dir>
+
+    <!-- Feature toggles for consuming projects -->
+    <SE2ProtoBridgeIncludeCore Condition="'$(SE2ProtoBridgeIncludeCore)' == ''">true</SE2ProtoBridgeIncludeCore>
+    <SE2ProtoBridgeIncludeSe2Adapters Condition="'$(SE2ProtoBridgeIncludeSe2Adapters)' == ''">true</SE2ProtoBridgeIncludeSe2Adapters>
+    <SE2ProtoBridgeValidateSe2Install Condition="'$(SE2ProtoBridgeValidateSe2Install)' == ''">$(SE2ProtoBridgeIncludeSe2Adapters)</SE2ProtoBridgeValidateSe2Install>
+    <SE2ProtoBridgeIncludeBaseKeenRefs Condition="'$(SE2ProtoBridgeIncludeBaseKeenRefs)' == ''">$(SE2ProtoBridgeIncludeSe2Adapters)</SE2ProtoBridgeIncludeBaseKeenRefs>
+  </PropertyGroup>
+</Project>
