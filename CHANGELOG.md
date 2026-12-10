@@ -4,7 +4,16 @@ All notable changes to the SE2-ProtoBridge-Core source kit. Consumers pin the ki
 
 The kit is source-only: there is no assembly version. `BridgeCoreInfo.Version` (compiled into each consumer) reports the kit version at runtime.
 
-## [Unreleased]
+## [2.1.0] — 2026-12-10
+
+### Added
+- **`BridgePluginRegistry` (`src/Core/BridgePluginRegistry.cs`)** — shared, fail-closed multi-plugin co-launch registry (`%LocalAppData%\SE2-ProtoBridge\plugins.json`, `schemaVersion: 1`) so desktop companion apps built on `SE2-ProtoBridge-Core` (e.g. Grid Design Studio on `58421`, Combat Director on `58422`, and future tools) automatically co-launch all enabled, installed `IPlugin` `.dll`s in Space Engineers 2's semicolon-delimited `-plugins:` switch:
+  - `RegisterOrUpdatePlugin`, `SetPluginEnabled`, `UnregisterPlugin`, and `GetRegisteredPlugins` (with live `DllExists` reporting, named local mutex `Local\SE2ProtoBridge_PluginRegistry` + `AbandonedMutexException` recovery + `BridgeFileHelpers.RetryOnContention`, protected user-only Windows DACL `D:P(A;;FA;;;<userSid>)` on both the registry directory and `plugins.json`, atomic temp-then-move persistence, reparse-point refusal, and `64 KB` pre-read `FileStream` size cap).
+  - `ResolveLaunchPluginDllPaths` — places the launching app's validated `primaryPluginDllPath` first, appends enabled registered peers whose `.dll` exists on disk, deduplicates case-insensitively by normalized path and `pluginId`, and skips secondary entries whose `defaultPort` collides with `primaryPort` (or an earlier included plugin's port) with a warning rather than failing the launch.
+  - `ValidateAndNormalizeDllPath` & `FormatSe2PluginsArgument` — strict rooted local `.dll` path validation (rejecting `;`, `"`, control characters, relative paths, `.` / `..` traversal segments, UNC/device paths, NTFS alternate data streams, and Windows reserved device names) returning `"-plugins:<dll1>;<dll2>;..."` ready for `ProcessStartInfo.Arguments`.
+  - `IBridgePluginRegistry` / `DefaultBridgePluginRegistry` DI wrapper and `BridgeRegisteredPlugin` snapshot record (`BridgeCoreInfo.Version` bumped to `"2.1.0"`).
+  - `BridgePluginRegistryTests` (44 new unit test cases; 356 total unit tests).
+  - Documented the multi-app co-launch workflow, automatic Tier-4 `bridge.token` peer authentication, and one-time SE2 restart UX when `SpaceEngineers2.exe` is already running in `docs/CONSUMING.md` (§7), `docs/ARCHITECTURE.md` (§5.1), and `docs/SECURITY.md` (§1, §2 T15–T17, §6).
 
 ### Verified & Documented
 - **Space Engineers 2 `4.1.1.84` ("Grenades, Grids & Jetpacks", 2026-12-07) compatibility verified** with zero runtime C# changes required: 312/312 unit tests pass, `SampleSe2Plugin` compiles with `0` warnings / `0` errors (`net9.0`), all §6 reflection/compile API-shape invariants in `src/Se2/*` match `4.1.1.84`, and live in-game loopback smoke verification (`bridge.token` user-only DACL, `401`/`403`/`200`, `14 ms` `UpdateQueue` `/api/v1/session`, `DefinitionSetPushed` across Steam relaunch, `0` `WARN`/`ERROR` log lines) passed.

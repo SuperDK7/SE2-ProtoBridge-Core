@@ -1,6 +1,6 @@
 # Architecture — How SE2-ProtoBridge-Core Works
 
-> **Scope:** the contract of the kit as of **v2.0.0**. Windows only.
+> **Scope:** the contract of the kit as of **v2.1.0**. Windows only.
 
 ## 1. Goals and non-goals
 
@@ -75,6 +75,7 @@ flowchart TB
         HC["BridgeHostCore"]
         O["BridgeCoreOptions"]
         TS["BridgeTokenStore"]
+        PR["BridgePluginRegistry"]
         FH["BridgeFileHelpers"]
         SV["BridgeLoopbackServer"]
         RV["BridgeHttpRequestValidator"]
@@ -94,6 +95,8 @@ flowchart TB
     WP --> FH
     TS --> FH
     TS --> LG
+    PR --> FH
+    PR --> LG
     SV --> LG
     SN --> RF
     D --> RF
@@ -107,6 +110,7 @@ flowchart TB
 | `BridgeCoreInfo.cs` | Kit version metadata compiled into consuming plugins |
 | `BridgeCoreOptions.cs` | Immutable record: port, env prefix, AppData folder, file names, handoff TTL, body/concurrency/timeout limits, `Validate()` (incl. DOS reserved names & server bounds) |
 | `BridgeTokenStore.cs` | `IBridgeTokenStore`, `DefaultBridgeTokenStore`, `BridgeTokenStore`: resolves port + Bearer token (4 tiers), writes/consumes the handoff file, writes `bridge.token` atomically with a user-only DACL, size-guarded cleanup-if-still-mine |
+| `BridgePluginRegistry.cs` | `IBridgePluginRegistry`, `DefaultBridgePluginRegistry`, `BridgePluginRegistry`, `BridgeRegisteredPlugin`: shared user-local co-launch manifest (`%LocalAppData%\SE2-ProtoBridge\plugins.json`), user-only DACL, named-mutex updates, port-collision-aware `-plugins:` resolution & formatting |
 | `BridgeFileHelpers.cs` | Atomic disk-flushed file persistence (`WriteBytesAtomic`, `RetryOnContention`) |
 | `BridgeHttpWireProtocol.cs` | Byte-level HTTP/1.1: O(N) header parsing, security-header rules, fixed + chunked bodies, Host/media-type/Bearer helpers, `IsValidStatusAndReason`, `WriteJsonAsync` |
 | `BridgeHttpRequestValidator.cs` | Pure HTTP request security & framing validation (`Host`, `Origin`, Bearer, `Content-Type`, `Transfer-Encoding`/`Content-Length`, `Expect`) |
@@ -197,6 +201,19 @@ Token/file facts:
 | Writes | temp file in the same folder → ACL → content → `File.Move(overwrite)`; temp deleted on failure |
 | Cleanup | `bridge.token` is deleted on exit **only if its content still equals this instance's token** (never delete a newer instance's file) |
 | Invalid env token | `ResolveLaunchAuth` throws `InvalidOperationException` (fail loudly); the host logs the error and does not start |
+
+### 5.1 Multi-plugin co-launch registry (`BridgePluginRegistry`)
+
+Desktop companions built on the kit share one user-local discovery manifest at `%LocalAppData%\SE2-ProtoBridge\plugins.json` (`schemaVersion: 1`) so any companion launcher can start `SpaceEngineers2.exe` with **all** installed, enabled companion `.dll`s in a single `-plugins:` argument (`"-plugins:<primary.dll>;<peer1.dll>;..."`):
+
+| Item | Contract |
+|---|---|
+| Entry fields | `pluginId` (case-insensitive key), `appName`, `dllPath` (normalized rooted local `.dll` path), `defaultPort` (`int?`), `enabled` (`bool`, default `true`), `updatedUtc` (`DateTimeOffset`) |
+| Concurrency | Read-modify-write mutations (`RegisterOrUpdatePlugin`, `SetPluginEnabled`, `UnregisterPlugin`) synchronize across companion processes via named mutex `Local\SE2ProtoBridge_PluginRegistry` (recovering `AbandonedMutexException`) + `BridgeFileHelpers.RetryOnContention` |
+| At-rest protection | Both `%LocalAppData%\SE2-ProtoBridge\` and `plugins.json` carry a protected user-only DACL (`D:P(A;;FA;;;<userSid>)`); writes use temp-with-DACL → `Flush(flushToDisk: true)` → atomic `File.Move(overwrite: true)`; reads enforce `<= 64 KB` (`MaxRegistryFileBytes`) on the opened `FileStream` and refuse reparse points |
+| Launch resolution | `ResolveLaunchPluginDllPaths(primaryPluginDllPath, ..., primaryPort)` always places `primaryPluginDllPath` **first**, appends enabled entries whose `File.Exists(dllPath)` is `true`, deduplicates case-insensitively by normalized path and `pluginId`, and skips any secondary entry whose `defaultPort` collides with `primaryPort` (or an earlier included plugin's `defaultPort`) with a logged warning |
+| Peer auth | The primary launching app uses Tier 1 (`Env`) → Tier 2 (`HandoffFile`); every co-launched peer plugin has no env var or handoff file and automatically falls through to **Tier 4 (`SessionTokenFile`)**, minting its own `%LocalAppData%\<PeerFolder>\bridge.token` so its desktop app can connect/disconnect at any time mid-session |
+| Already-running SE2 | Because SE2 parses `-plugins:` once at process startup, if a brand-new plugin registers while `SpaceEngineers2` is already running without it loaded, the companion app records its registration immediately and prompts the user for a one-time SE2 restart (see [CONSUMING.md](CONSUMING.md) §7.5) |
 
 ## 6. HTTP request pipeline
 

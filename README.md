@@ -2,7 +2,7 @@
 
 A **source-only, zero-DLL-collision** core kit for building standalone `net9.0` `IPlugin` loopback bridges for **Space Engineers 2** companion tools.
 
-> **Windows desktop only** (Steam SE2). **Status:** v2.0.0 (released). Hardened, unit-tested, and **live-verified through SE2 build `4.1.1.84` ("Grenades, Grids & Jetpacks", 2026-12-07; full 8/8 acceptance on `4.0.0.3169`, 2026-12-05)** — see [docs/TESTING_AND_VERIFICATION.md](docs/TESTING_AND_VERIFICATION.md).
+> **Windows desktop only** (Steam SE2). **Status:** v2.1.0 (released). Hardened, unit-tested, and **live-verified through SE2 build `4.1.1.84` ("Grenades, Grids & Jetpacks", 2026-12-07; full 8/8 acceptance on `4.0.0.3169`, 2026-12-05)** — see [docs/TESTING_AND_VERIFICATION.md](docs/TESTING_AND_VERIFICATION.md).
 
 📚 **Documentation:** start at [docs/README.md](docs/README.md). For SE2 engine pitfalls & hard-won lessons, read [docs/SE2_PROTO_BRIDGE_GUIDE.md](docs/SE2_PROTO_BRIDGE_GUIDE.md). AI agents must read [AGENTS.md](AGENTS.md) and [docs/DOS_AND_DONTS.md](docs/DOS_AND_DONTS.md) first.
 
@@ -24,6 +24,7 @@ If two SE2 plugins are loaded into one `SpaceEngineers2.exe` and each ships its 
 |---|---|
 | `BridgeCoreOptions.cs` | Port, env prefix, AppData folder, file names, limits; `Validate()` |
 | `BridgeTokenStore.cs` | **4-tier fail-closed auth**: `<PREFIX>_TOKEN` env → one-shot `bridge-session.json` Steam-relaunch handoff → explicit `<PREFIX>_ALLOW_UNAUTHENTICATED` opt-in → plugin-owned `bridge.token` (user-only DACL, 256-bit) |
+| `BridgePluginRegistry.cs` | **Multi-plugin co-launch registry**: user-only DACL `%LocalAppData%\SE2-ProtoBridge\plugins.json`, named-mutex updates, port-collision-aware `-plugins:<A.dll>;<B.dll>` resolution |
 | `BridgeHttpWireProtocol.cs` | Strict HTTP/1.1 framing, security-header rules, fixed + chunked bodies, Host/media-type/Bearer helpers |
 | `BridgeLoopbackServer.cs` | `127.0.0.1` raw-socket server: 401/403/415/413/417/500/503, concurrency cap, lingering close, non-blocking `Stop()` |
 | `BridgeHostCore.cs` + `GameRuntimeAbstractions.cs` | Engine-agnostic host: lifecycle, ready-once, definition-set subscriptions with retry, game-thread dispatch |

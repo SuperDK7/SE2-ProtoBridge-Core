@@ -145,22 +145,94 @@ void OnBeforeDefinitionSetPopped() => LogResult(_snapshots.RestoreAll());   // a
 ```
 Check `SnapshotRestoreResult.FailedRestores`; failed entries stay in the store and are retried on the next `RestoreAll()`.
 
-## 7. Authentication from the desktop side
+## 7. Desktop launcher: authentication & multi-plugin co-launch
 
-The launcher passes the token and port through environment variables **and** writes the handoff before starting SE2; a standalone launch is authenticated by `bridge.token`. Writing the handoff from a launcher:
+### 7.1 Compiling pure `src/Core` helpers into a desktop launcher
+
+Desktop companion apps (WPF, WinUI, Avalonia, CLI) can compile the pure `src/Core/*.cs` helpers (`BridgeCoreOptions`, `BridgeTokenStore`, `BridgePluginRegistry`) directly into their launcher assembly with **zero Keen references**:
+
+```xml
+<PropertyGroup>
+  <SE2ProtoBridgeIncludeSe2Adapters>false</SE2ProtoBridgeIncludeSe2Adapters>
+  <SE2ProtoBridgeValidateSe2Install>false</SE2ProtoBridgeValidateSe2Install>
+</PropertyGroup>
+<Import Project="..\..\SE2-ProtoBridge-Core\build\SE2ProtoBridgeCore.props" />
+<Import Project="..\..\SE2-ProtoBridge-Core\build\SE2ProtoBridgeCore.targets" />
+```
+
+### 7.2 Registering on app startup (`BridgePluginRegistry`)
+
+On companion app startup, register (or update) your `IPlugin` `.dll` in the shared, user-only DACL-protected manifest (`%LocalAppData%\SE2-ProtoBridge\plugins.json`):
 
 ```csharp
-// Compile src/Core/BridgeTokenStore.cs + BridgeCoreOptions.cs into your launcher (pure Core; no Keen), or write the JSON yourself:
-// {"port":58423,"bearerToken":"<token>","issuedUtc":"2026-01-01T00:00:00+00:00"}  -> %LocalAppData%\<AppDataFolderName>\bridge-session.json
-BridgeTokenStore.WriteLaunchHandoff(Options, port: 58423, bearerToken: token);
-// delete it again if Process.Start fails: BridgeTokenStore.DeleteLaunchHandoff(Options)
+// Run once during companion app startup (thread/process-safe via Local\SE2ProtoBridge_PluginRegistry mutex):
+BridgePluginRegistry.RegisterOrUpdatePlugin(
+    pluginId: "SE2CombatDirectorBridge",
+    appName: "SE2 Combat Director",
+    dllPath: myPluginDllPath,           // rooted local .dll path (no ';', '"', '..', or UNC paths)
+    defaultPort: Options.DefaultPort);  // e.g. 58422 (Grid Design Studio uses 58421)
 ```
-Client rules: [SECURITY.md](SECURITY.md) §6.
+
+Optional settings/uninstall hooks:
+- Toggle co-launch participation without deleting the entry: `BridgePluginRegistry.SetPluginEnabled("SE2CombatDirectorBridge", enabled: false);`
+- Clean up during uninstallation: `BridgePluginRegistry.UnregisterPlugin("SE2CombatDirectorBridge");`
+- Inspect all registered companions (with live `DllExists` status): `BridgePluginRegistry.GetRegisteredPlugins();`
+- For MVVM / DI services, inject `IBridgePluginRegistry` (`DefaultBridgePluginRegistry.Instance` or `new DefaultBridgePluginRegistry(logger: appLogger)`).
+
+### 7.3 Launching SE2 with all registered plugins + handoff auth
+
+Whenever *any* companion app launches `SpaceEngineers2.exe`, it sets its own `<PREFIX>_TOKEN` environment variable + one-shot `bridge-session.json` handoff **and** resolves all enabled, existing peer `.dll`s into SE2's semicolon-delimited `-plugins:` switch:
+
+```csharp
+var token = BridgeTokenStore.GenerateRandomToken();
+BridgeTokenStore.WriteLaunchHandoff(Options, port: Options.DefaultPort, bearerToken: token);
+
+var pluginDlls = BridgePluginRegistry.ResolveLaunchPluginDllPaths(
+    primaryPluginDllPath: myPluginDllPath,
+    primaryPort: Options.DefaultPort);  // primary is ALWAYS first; missing/disabled/port-colliding peers skipped
+
+var psi = new ProcessStartInfo
+{
+    FileName = se2ExePath,
+    Arguments = BridgePluginRegistry.FormatSe2PluginsArgument(pluginDlls), // "-plugins:C:\...\My.dll;C:\...\Peer.dll"
+    UseShellExecute = false,
+};
+psi.Environment[Options.PortEnvironmentVariable] = Options.DefaultPort.ToString(CultureInfo.InvariantCulture);
+psi.Environment[Options.TokenEnvironmentVariable] = token;
+
+try
+{
+    Process.Start(psi);
+}
+catch
+{
+    BridgeTokenStore.DeleteLaunchHandoff(Options);
+    throw;
+}
+```
+
+### 7.4 How co-launched peer plugins authenticate automatically
+
+1. **Primary plugin (the app that clicked "Launch SE2"):** Process #1 authenticates via **Tier 1 (`Env`)** (`<PREFIX>_TOKEN`) and leaves its `bridge-session.json` untouched; Steam's relaunched Process #2 consumes and deletes `bridge-session.json` via **Tier 2 (`HandoffFile`)**.
+2. **Co-launched peer plugins:** No `<PEER_PREFIX>_TOKEN` env var or `bridge-session.json` handoff exists for them, so `BridgeTokenStore.ResolveLaunchAuth` automatically enters **Tier 4 (`SessionTokenFile`)** — each peer plugin generates its own 256-bit token and writes its own user-only DACL-protected `%LocalAppData%\<PeerAppDataFolder>\bridge.token`.
+3. **Mid-game companion open/close:** Users can open, close, and reopen any registered companion desktop app mid-session without restarting SE2 or editing Steam Launch Options. Each peer desktop app auto-discovers its own `bridge.token` (following [SECURITY.md](SECURITY.md) §6 rules 4–5) and connects immediately.
+
+### 7.5 UX contract when `SpaceEngineers2.exe` is already running
+
+SE2's `PluginHost.LoadPlugins` parses `-plugins:` **once at process startup** (plugins cannot be hot-injected into an already-running game). Companion apps must handle the first-install edge case cleanly:
+
+1. Still call `BridgePluginRegistry.RegisterOrUpdatePlugin(...)` immediately when the companion app opens so `plugins.json` records the new `.dll`.
+2. If your initial `/health` probe fails to connect (`HttpRequestException` / connection refused) **and** a `SpaceEngineers2` process is currently running, display a clear one-time notice:
+   > *"Space Engineers 2 is already running without `<AppName>`'s bridge plugin loaded. Restart Space Engineers 2 once (from `<AppName>` or any companion app) to co-load all registered bridge plugins."*
+3. From the next SE2 launch onward, *every* companion app using `BridgePluginRegistry` will automatically co-launch the new plugin.
+
+Client security rules: [SECURITY.md](SECURITY.md) §6.
 
 ## 8. Checklist before shipping a plugin
 - [ ] Builds with 0 warnings; output has no Keen DLLs.
 - [ ] `Start()` called after the host field is assigned.
 - [ ] No engine access outside `RunOnGameThreadAsync` / `UpdateQueue`; no zero-delay re-enqueue.
 - [ ] Every definition mutation goes through the snapshot store; restore on pop, reset and exit.
+- [ ] Desktop launcher registers its `.dll` via `BridgePluginRegistry.RegisterOrUpdatePlugin` on startup, launches SE2 with `ResolveLaunchPluginDllPaths` + `FormatSe2PluginsArgument`, and prompts for a one-time SE2 restart if SE2 is already running without the plugin loaded.
 - [ ] The in-game acceptance checklist ([TESTING_AND_VERIFICATION.md](TESTING_AND_VERIFICATION.md) §5) passes for your plugin.
 - [ ] Free and MIT; not uploaded to Workshop/mod.io.

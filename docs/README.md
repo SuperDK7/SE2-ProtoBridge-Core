@@ -11,6 +11,7 @@
 |---|---|
 | Loopback-only HTTP/1.1 server with hard security checks | `src/Core/BridgeLoopbackServer.cs`, `BridgeHttpWireProtocol.cs` |
 | Fail-closed Bearer authentication + Steam-relaunch handoff | `src/Core/BridgeTokenStore.cs` |
+| Shared multi-plugin co-launch registry (`-plugins:` discovery) | `src/Core/BridgePluginRegistry.cs` |
 | Safe in-memory definition mutation with guaranteed restore | `src/Core/VanillaDefinitionSnapshotStore.cs`, `BridgeReflectionHelpers.cs` |
 | Rolling diagnostic log that never throws into the game | `src/Core/BridgeDiagnosticsLogger.cs` |
 | SE2 plugin lifecycle, game-thread dispatch, scene discovery | `src/Se2/*` |
@@ -51,6 +52,7 @@
 | **`UpdateQueue`** | `ContinuationQueue` on `VRageCore`; the only safe place to touch engine state from plugin code |
 | **Handoff** | `bridge-session.json`, a one-shot file that carries the Bearer token across Steam's process relaunch |
 | **Session token file** | `bridge.token`, plugin-owned, user-only ACL, holds a generated token for standalone launches |
+| **Co-launch registry** | `%LocalAppData%\SE2-ProtoBridge\plugins.json`, user-only ACL manifest of registered companion `.dll`s so any launcher can pass all enabled plugins via `-plugins:` |
 | **Process #1 / #2** | The first SE2 process, and the one Steam relaunches ~5 s later with custom env vars stripped |
 | **Snapshot store** | `VanillaDefinitionSnapshotStore`: records original definition values once so they can be restored |
 | **Vanilla definition** | A Keen-owned definition object living in `DefinitionManager`; mutated **in memory only** |

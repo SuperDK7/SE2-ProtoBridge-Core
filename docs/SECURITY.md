@@ -9,6 +9,7 @@
 | The bridge port (`127.0.0.1:<port>`) | Controls a running game (mutates definitions, spawns entities, writes files) |
 | The Bearer token | Grants full bridge access |
 | `bridge.token`, `bridge-session.json` | Contain the token at rest |
+| `%LocalAppData%\SE2-ProtoBridge\plugins.json` | Lists `.dll` paths passed to `SpaceEngineers2.exe` via `-plugins:` (tampering would execute arbitrary code in the user's game process) |
 | The SE2 process | A crash or hang destroys the player's session |
 
 Trust model: the **local Windows user** and their native desktop app are trusted. Everything else is not: other local users, web pages running in the user's browser, other processes that merely guess the port, malformed network input.
@@ -31,6 +32,9 @@ Trust model: the **local Windows user** and their native desktop app are trusted
 | T12 | Header injection through `ExtraHeaders` | **[v3]** reject CR/LF in caller-supplied headers | `WriteJsonAsync` |
 | T13 | Arbitrary code execution through the API | Policy N3: typed endpoints only; no `execute_code` | review |
 | T14 | Path traversal in app endpoints | App-level: canonicalise, contain within allow-listed roots, resolve symlinks, check extension/size | app code |
+| T15 | Other local Windows user poisons co-launch `plugins.json` to load a rogue `.dll` | Protected user-only DACL `D:P(A;;FA;;;<userSid>)` on both `%LocalAppData%\SE2-ProtoBridge` and `plugins.json`; atomic temp-with-DACL → move; reparse points refused | `BridgePluginRegistry` |
+| T16 | `-plugins:` CLI switch injection or UNC/SMB remote DLL load via `dllPath` | `ValidateAndNormalizeDllPath` requires a rooted local drive `.dll` path (`<Drive>:\...`), rejecting `;`, `"`, control chars, `.` / `..` traversal segments, UNC/device paths (`\\...`), NTFS ADS colons, and DOS device names; `FormatSe2PluginsArgument` re-validates every path | `BridgePluginRegistry` |
+| T17 | Corrupt/oversized `plugins.json` or simultaneous launcher race | Pre-read `64 KB` size cap on opened `FileStream`; named local mutex `Local\SE2ProtoBridge_PluginRegistry` (`AbandonedMutexException` recovery) + `RetryOnContention`; malformed entries skipped with `WARN` | `BridgePluginRegistry` |
 
 ## 3. Token handling rules
 
@@ -65,6 +69,7 @@ Desktop clients connecting to a kit-based plugin should follow these rules:
 6. Bound response reads (e.g. 1 MB for `/health`, size-specific caps for payloads); apply timeouts.
 7. Treat `503` + `Retry-After` as "game not ready", not as failure.
 8. Never log the token.
+9. **Multi-plugin co-launch:** register your plugin `.dll` on app startup via `BridgePluginRegistry.RegisterOrUpdatePlugin` and resolve all enabled peer `.dll`s via `ResolveLaunchPluginDllPaths` + `FormatSe2PluginsArgument` whenever launching `SpaceEngineers2.exe`. Only write `<PREFIX>_TOKEN` / `bridge-session.json` for your own primary plugin — co-launched peer plugins authenticate automatically via their own Tier-4 `bridge.token`. If `SpaceEngineers2` is already running when a brand-new plugin registers for the first time (probe refuses connection while the SE2 process is active), prompt the user for a one-time SE2 restart so SE2 loads the updated `-plugins:` list (see [CONSUMING.md](CONSUMING.md) §7).
 
 ## 7. Attack matrix for acceptance testing
 
