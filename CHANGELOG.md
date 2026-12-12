@@ -4,6 +4,11 @@ All notable changes to the SE2-ProtoBridge-Core source kit. Consumers pin the ki
 
 The kit is source-only: there is no assembly version. `BridgeCoreInfo.Version` (compiled into each consumer) reports the kit version at runtime.
 
+## [Unreleased]
+
+### Added
+- Added [`SE2_PLUGIN_DEV_HOW-TO.md`](SE2_PLUGIN_DEV_HOW-TO.md) — concise, Discord-ready Space Engineers 2 (`4.1.1.x`) plugin development lessons learned (boot lifecycle, `UpdateQueue`/server-thread rules, Avalonia/`VRage.UI` pitfalls, grid/block rotation, seats/NPCs/FMOD audio, in-memory definition hygiene, and `se2pl.dev` / GitHub publishing) and indexed it in `docs/README.md`.
+
 ## [2.1.0] — 2026-12-10
 
 ### Added

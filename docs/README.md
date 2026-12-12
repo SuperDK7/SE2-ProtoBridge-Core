@@ -37,6 +37,7 @@
 | [SE2_PROTO_BRIDGE_GUIDE.md](SE2_PROTO_BRIDGE_GUIDE.md) | SE2 engine facts, verified API shapes, pitfalls, NO-GOs |
 | [CONSUMING.md](CONSUMING.md) | How to build a plugin on the kit (csproj, options, routes, game thread) |
 | [TESTING_AND_VERIFICATION.md](TESTING_AND_VERIFICATION.md) | Commands, test inventory, in-game acceptance checklist, attack matrix |
+| [`../SE2_PLUGIN_DEV_HOW-TO.md`](../SE2_PLUGIN_DEV_HOW-TO.md) | Concise, Discord-ready SE2 (`4.1.1.x`) plugin dev lessons learned (lifecycle, Avalonia UI, rotation, seats/FMOD, publishing) |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Version history and breaking changes |
 
 ## Glossary
